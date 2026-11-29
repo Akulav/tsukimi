@@ -41,6 +41,7 @@ export default function createProvider(ctx) {
     async getEpisodes() { return { episodes: ['1', '2'], description: '' } },
     async getStreamUrls() { throw new Error('boom') },
     hang() { return new Promise(() => {}) },
+    spin() { for (;;) {} },
   }
 }
 "#;
@@ -64,6 +65,15 @@ async fn synthetic_provider_runs() {
     let err = p.call("hang", json!([]), None, Duration::from_millis(300)).await.unwrap_err();
     assert!(err.to_string().contains("timed out"), "{err}");
     // Still usable afterwards.
+    assert!(p.call("getEpisodes", json!(["x"]), None, Duration::from_secs(5)).await.is_ok());
+
+    // A script that never yields can't time itself out: the timeout is a timer on the very thread
+    // it blocks, so without the engine's watchdog this call (and every provider) would hang for
+    // good. The watchdog interrupts it after 15 s, the timer then fires and the call fails.
+    let started = std::time::Instant::now();
+    let err = p.call("spin", json!([]), None, Duration::from_secs(20)).await.unwrap_err();
+    assert!(started.elapsed() < Duration::from_secs(60), "returned after {:?}", started.elapsed());
+    assert!(err.to_string().contains("timed out"), "{err}");
     assert!(p.call("getEpisodes", json!(["x"]), None, Duration::from_secs(5)).await.is_ok());
 }
 

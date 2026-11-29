@@ -10,6 +10,11 @@ use sha2::{Digest, Sha256};
 
 use crate::http::{Http, GENERIC_UA};
 
+/// Largest registry file accepted.
+const MAX_REGISTRY_BYTES: usize = 2 * 1024 * 1024;
+/// Largest provider module accepted (the biggest real ones are well under 200 KB).
+const MAX_MODULE_BYTES: usize = 4 * 1024 * 1024;
+
 pub const DEFAULT_REGISTRY: &str = "https://raw.githubusercontent.com/serifpersia/dango-providers/main/registry.json";
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
@@ -182,22 +187,82 @@ impl RegistryStore {
         Self { dir, url, http }
     }
 
-    async fn fetch_bytes(&self, url: &str) -> Result<Vec<u8>> {
+    /// The registry is a local file (a provider developer's copy) rather than a web address.
+    fn registry_is_local(&self) -> bool {
+        !(self.url.starts_with("http://") || self.url.starts_with("https://"))
+    }
+
+    /// Whether a module address from the registry may be fetched. A registry on the web is
+    /// untrusted: its modules must come from the web too, never from this computer (`file://`
+    /// or a plain path would let it run any local file as a provider, the hash being its own).
+    fn entry_allowed(&self, resolved: &str) -> bool {
+        if self.registry_is_local() {
+            return true;
+        }
+        resolved.starts_with("https://") || (resolved.starts_with("http://") && self.url.starts_with("http://"))
+    }
+
+    async fn fetch_bytes(&self, url: &str, max: usize) -> Result<Vec<u8>> {
+        Ok(self.fetch(url, max, None).await?.unwrap_or_default().0)
+    }
+
+    /// GET `url` (at most `max` bytes). With `etag`, `Ok(None)` means "not modified".
+    async fn fetch(&self, url: &str, max: usize, etag: Option<&str>) -> Result<Option<(Vec<u8>, Option<String>)>> {
         if url.starts_with("http://") || url.starts_with("https://") {
-            let r = self
-                .http
-                .client()
-                .get(url)
-                .header("user-agent", GENERIC_UA)
-                .timeout(Duration::from_secs(15))
-                .send()
-                .await?;
+            let mut req = self.http.client().get(url).header("user-agent", GENERIC_UA).timeout(Duration::from_secs(15));
+            if let Some(tag) = etag {
+                req = req.header("if-none-match", tag.trim());
+            }
+            let mut r = req.send().await?;
+            if r.status() == reqwest::StatusCode::NOT_MODIFIED && etag.is_some() {
+                return Ok(None);
+            }
             if !r.status().is_success() {
                 bail!("HTTP {} for {url}", r.status());
             }
-            Ok(r.bytes().await?.to_vec())
+            if r.content_length().is_some_and(|n| n as usize > max) {
+                bail!("{url} is larger than {} KB", max / 1024);
+            }
+            let tag = r.headers().get("etag").and_then(|v| v.to_str().ok()).map(str::to_string);
+            let mut body = Vec::new();
+            while let Some(chunk) = r.chunk().await? {
+                body.extend_from_slice(&chunk);
+                if body.len() > max {
+                    bail!("{url} is larger than {} KB", max / 1024);
+                }
+            }
+            Ok(Some((body, tag)))
         } else {
-            Ok(tokio::fs::read(url.trim_start_matches("file://")).await?)
+            let bytes = tokio::fs::read(url.trim_start_matches("file://")).await?;
+            if bytes.len() > max {
+                bail!("{url} is larger than {} KB", max / 1024);
+            }
+            Ok(Some((bytes, None)))
+        }
+    }
+
+    /// The registry: asked for with the cached copy's ETag, so an unchanged registry costs a 304.
+    async fn fetch_registry(&self) -> Result<Registry> {
+        let tag_path = self.dir.join("registry.etag");
+        let cached = self.read_json("registry.json").await;
+        let etag = match &cached {
+            Some(_) => tokio::fs::read_to_string(&tag_path).await.ok(),
+            None => None,
+        };
+        match self.fetch(&self.url, MAX_REGISTRY_BYTES, etag.as_deref()).await? {
+            None => cached.ok_or_else(|| anyhow!("registry not modified but no cached copy")),
+            Some((bytes, tag)) => {
+                let r = parse_registry(&bytes)?;
+                match tag {
+                    Some(t) => {
+                        let _ = write_atomic(&tag_path, t.as_bytes()).await;
+                    }
+                    None => {
+                        let _ = tokio::fs::remove_file(&tag_path).await;
+                    }
+                }
+                Ok(r)
+            }
         }
     }
 
@@ -231,7 +296,10 @@ impl RegistryStore {
         }
         let sha = entry.sha256.as_deref().ok_or_else(|| anyhow!("missing sha256 for {}", entry.id))?;
         let url = self.resolve_entry(entry.entry.as_deref().unwrap_or_default());
-        let bytes = self.fetch_bytes(&url).await.map_err(|e| anyhow!("download failed: {e}"))?;
+        if !self.entry_allowed(&url) {
+            bail!("refusing to load {} from {url}: a registry on the web may only point to https addresses", entry.id);
+        }
+        let bytes = self.fetch_bytes(&url, MAX_MODULE_BYTES).await.map_err(|e| anyhow!("download failed: {e}"))?;
         if sha256_hex(&bytes) != sha {
             bail!("sha256 mismatch for {}", entry.id);
         }
@@ -249,7 +317,7 @@ impl RegistryStore {
     pub async fn load(&self, app_version: &str, want: impl Fn(&ProviderEntry) -> bool) -> Result<LoadOutcome> {
         tokio::fs::create_dir_all(&self.dir).await?;
         let previous = self.read_json("active.json").await;
-        let registry = match self.fetch_bytes(&self.url).await.and_then(|b| parse_registry(&b)) {
+        let registry = match self.fetch_registry().await {
             Ok(r) => r,
             Err(e) => {
                 tracing::warn!("registry fetch failed ({e:#}); using disk cache");
@@ -316,6 +384,23 @@ impl RegistryStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn store(url: &str) -> RegistryStore {
+        RegistryStore::new(std::env::temp_dir().join("tsukimi-reg-test"), url.into(), Http::new())
+    }
+
+    #[test]
+    fn a_web_registry_may_only_point_to_the_web() {
+        let s = store(DEFAULT_REGISTRY);
+        assert!(s.entry_allowed(&s.resolve_entry("providers/a.mjs")));
+        assert!(s.entry_allowed("https://cdn.example.com/a.mjs"));
+        for bad in ["file:///etc/passwd", r"C:\Windows\a.mjs", "/home/u/a.mjs", "http://example.com/a.mjs"] {
+            assert!(!s.entry_allowed(bad), "{bad}");
+        }
+        // a provider developer's local registry may use local modules
+        let local = store("C:/dev/registry.json");
+        assert!(local.entry_allowed(&local.resolve_entry("a.mjs")));
+    }
 
     #[test]
     fn min_version() {

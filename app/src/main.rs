@@ -206,6 +206,11 @@ async fn refresh_providers(d: State<'_, Arc<Tsukimi>>) -> Res<Value> {
 }
 
 #[tauri::command]
+async fn video_decode(d: State<'_, Arc<Tsukimi>>) -> Res<Value> {
+    Ok(serde_json::to_value(d.video_decode().await).unwrap_or_default())
+}
+
+#[tauri::command]
 async fn cache_stats(d: State<'_, Arc<Tsukimi>>) -> Res<Value> {
     Ok(serde_json::to_value(d.cache_stats().await).unwrap_or_default())
 }
@@ -308,6 +313,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             boot,
+            video_decode,
             update_status,
             check_updates,
             install_update,

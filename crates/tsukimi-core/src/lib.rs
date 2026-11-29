@@ -4,6 +4,7 @@
 pub mod anilist;
 pub mod downloads;
 pub mod http;
+pub mod hwdecode;
 pub mod janitor;
 pub mod js;
 pub mod providers;
@@ -431,6 +432,17 @@ impl Tsukimi {
 
     pub async fn refresh_providers(&self) -> Result<()> {
         self.providers.refresh(&self.registry_url()).await
+    }
+
+    /// How video will be decoded on this computer (detected once, in the background).
+    pub async fn video_decode(&self) -> hwdecode::VideoDecode {
+        static DETECTED: tokio::sync::OnceCell<hwdecode::VideoDecode> = tokio::sync::OnceCell::const_new();
+        DETECTED
+            .get_or_init(|| async {
+                self.rt.spawn_blocking(hwdecode::detect).await.unwrap_or_else(|_| hwdecode::detect_none())
+            })
+            .await
+            .clone()
     }
 
     pub async fn cache_stats(&self) -> janitor::CacheStats {

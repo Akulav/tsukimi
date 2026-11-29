@@ -26,7 +26,9 @@ crates/tsukimi-core/       all logic, no UI dependency
   src/js.rs                QuickJS runtime per provider + `__host` functions (http, sleep, cache, url, crypto, anilist)
   js/prelude.js            Node/WHATWG shims (fetch, URL, timers, TextEncoder, AbortSignal…) and the `ctx` object
   js/vendor.js             GENERATED bundle of cheerio + buffer (tools/js-vendor), do not edit by hand
-  src/registry.rs          registry parsing, SHA-256 verified module download, disk cache + fallback
+  src/registry.rs          registry parsing, SHA-256 verified module download (size-capped; a web registry may only
+                           point to https modules), ETag-revalidated disk cache + fallback
+  src/hwdecode.rs          GPU and video decode path (NVDEC/VCN/Quick Sync; D3D11/VA-API/VideoToolbox), Settings shows it
   src/providers.rs         loads anime providers into JsProviders, proxy rules, catalog
   src/resolver.rs          parallel source probing, ranking, stream verification, playable source mapping
   src/stream.rs            local axum server: HLS rewrite, segment disk cache, background downloader, mp4 progressive cache,
@@ -47,7 +49,7 @@ app/                       Tauri shell (package + binary `tsukimi`)
   tauri.conf.json          window, CSP, icons (bundle inactive: releases use Inno Setup / plain binaries)
   installer/               tsukimi.iss (Windows setup = update), Info.plist (macOS app), wizard-*.bmp
   capabilities/default.json
-  ui/                      index.html, app.css (Windows 11 dark: flat layers, accent #60cdff, Segoe UI), app.js (plain ES module), vendor/hls.min.js
+  ui/                      index.html, app.css (the shared dark tokens: #0a0c11 / #13161d, accent #5b9dff, radii 16/10, Segoe UI), app.js (plain ES module), vendor/hls.min.js
   icons/                   source.svg + the generated set (png, ico, icns)
 scripts/                   bump-version.ps1, release.ps1, release-notes.ps1, installer-images.ps1
 tools/js-vendor/           npm project that builds js/vendor.js and copies hls.js
@@ -165,6 +167,10 @@ Upstream headers: the spec's referer/origin/ua/cookie, then the registry proxy r
   early).
 - Windows: `tsukimi.exe --watch-exit <pid>` is the hidden watcher started at launch; it writes abnormal exit codes
   to `crash.log` / `tsukimi.log`. WER may be disabled on users' machines, so it's the only trace of a fail-fast.
+- **The engine watchdog** (`js.rs`, `HEARTBEAT` / `interrupt_when_hung`): a heartbeat task on the engine thread stamps
+  the time every second; QuickJS's interrupt handler aborts a script once the stamp is 15 s old (a provider that never
+  yields). It resets the stamp when it fires, so only that script is stopped. Don't add long synchronous work on the
+  engine thread: it would trip the watchdog.
 - QuickJS's stack limit (`set_max_stack_size`, 1 MiB) must stay below the thread stack (tokio workers: 2 MiB), or deep
   provider recursion overflows the real stack and the process dies without a trace.
 - Tests that `Tsukimi::start` must not drop their tokio runtime (`std::mem::forget(rt)`): background provider loading
@@ -199,6 +205,7 @@ Upstream headers: the spec's referer/origin/ua/cookie, then the registry proxy r
 
 ## Adding things
 
+- **GPUI:** not ported yet; `docs/gpui-port.md` has the plan (GPUI shell, the player isolated in a child webview).
 - **New Tauri command:** a method on `Tsukimi` (core), a `#[tauri::command]` in `app/src/main.rs`, register it in
   `generate_handler!`, then call `invoke('name', {camelCaseArgs})` from `app.js` (Tauri maps camelCase args to
   snake_case params).

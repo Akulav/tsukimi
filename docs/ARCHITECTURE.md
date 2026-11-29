@@ -32,7 +32,12 @@ Streams come from the remote **dango provider registry** (`serifpersia/dango-pro
 JavaScript and run **unmodified** in an embedded QuickJS engine:
 
 - `registry.rs` parses the registry, downloads each module and checks its SHA-256, caches them on disk and falls
-  back to the cache when offline. Only `kind: "anime"` entries are loaded.
+  back to the cache when offline. Only `kind: "anime"` entries are loaded. The registry is revalidated with its ETag
+  (an unchanged one costs a 304); modules are cached by hash and never downloaded twice. A registry on the web may
+  only point to `https` modules (never `file://` or a local path), and registries over 2 MB or modules over 4 MB are
+  refused.
+- **A watchdog guards the engine thread:** a provider script that runs 15 s without yielding is interrupted
+  (`js.rs`, `interrupt_when_hung`), so one endless loop can't freeze every provider.
 - `js.rs` gives every provider its own QuickJS runtime. Network, timers, caching, crypto, URL parsing and AniList
   are implemented in Rust and exposed through a `__host` object; `js/prelude.js` builds the Node-like environment
   (`fetch`, `URL`, timers, `Buffer`, cheerio…) and the `ctx` API the modules expect.

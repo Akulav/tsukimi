@@ -7,6 +7,29 @@ pushed to `main`, GitHub Actions tags, builds and publishes the release.
 
 ## [Unreleased]
 
+## [4.5.0] - 2026-11-29
+
+### Security
+- **A provider that never yields can no longer freeze the app.** Provider modules are untrusted code, and all of them
+  run on one engine thread: a module stuck in an endless loop (or a catastrophic regex) used to stop every provider for
+  good, since even its timeout needs that thread. A watchdog now interrupts a script that runs for 15 seconds without
+  yielding; the call fails at its timeout and everything else carries on.
+- **A registry on the web can only load modules from the web.** Module addresses pointing at this computer (`file://`
+  or a plain path) are refused unless the registry itself is a local file, so a hostile registry can't run a local file
+  as a provider (its SHA-256, being the registry's own, proved nothing).
+- Registry files above 2 MB and modules above 4 MB are refused instead of downloaded in full.
+
+### Changed
+- The provider registry is fetched with its ETag: an unchanged registry costs a "304 Not Modified" instead of a
+  download at every start (modules were already cached by hash).
+- **New colours, shared with Akulav's other apps:** blue-grey layers, a blue accent, 16 px panels and 10 px controls.
+
+### Added
+- **Settings → Playback → Video decoding** shows how video is decoded on this computer: the GPU and its decode engine
+  (NVDEC, AMD VCN/AMF, Intel Quick Sync, Apple's media engine) and the path the system's web engine uses (D3D11 on
+  Windows, VA-API on Linux, VideoToolbox on macOS), with a hint when it falls back to the CPU (for example the missing
+  GStreamer VA-API plugin on Linux).
+
 ## [4.4.0] - 2026-11-21
 
 ### Changed

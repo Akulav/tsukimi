@@ -68,6 +68,8 @@ Every release also ships `SHA256SUMS.txt` so you can verify your download.
 - Playback goes through a local streaming cache that downloads ahead of the playhead: instant seeking, no buffering.
 - Continue watching, library, resume, autoplay, skip intro/outro, subtitles, SUB/DUB.
 - Native Rust + Tauri. No browser tab, no server to run.
+- Video is decoded on the GPU (NVIDIA, AMD, Intel, Apple) through the system's web engine; Settings → Playback shows
+  which engine and why, if it falls back to the CPU.
 
 </td>
 <td width="50%" valign="top">
@@ -233,6 +235,7 @@ Requirements: a recent stable Rust toolchain and Node.js (for the Tauri CLI). Wi
 ## 📚 Documentation
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it works inside and where each piece of the code lives
+- [docs/gpui-port.md](docs/gpui-port.md): the plan for moving the Windows window to GPUI
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version
 - [CLAUDE.md](CLAUDE.md): notes and rules for working on the code
 

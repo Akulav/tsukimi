@@ -5,6 +5,7 @@
 //! module through the `__host` object; `js/prelude.js` builds the Node-like environment
 //! and the `ctx` API on top of it.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -54,6 +55,35 @@ fn host() -> &'static Arc<HostServices> {
 /// runtime, its `drive()` task and every call to a single current-thread runtime removes that
 /// whole class of bugs. JavaScript here is short bursts between network waits, and the network
 /// itself runs on the app's runtime (`HostServices::io`), so one thread is plenty.
+/// Milliseconds since the engine thread started (monotonic).
+fn engine_ms() -> u64 {
+    static EPOCH: OnceLock<Instant> = OnceLock::new();
+    EPOCH.get_or_init(Instant::now).elapsed().as_millis() as u64
+}
+
+/// Last time the engine thread got back to its scheduler (see [`HUNG_AFTER`]).
+static HEARTBEAT: AtomicU64 = AtomicU64::new(0);
+
+/// A provider is untrusted code. JavaScript here is short bursts between network waits, so a
+/// script that keeps the engine thread busy this long without yielding (`while (true) {}`, a
+/// catastrophic regex) would otherwise freeze every provider for good. A heartbeat task on the
+/// engine thread stamps [`HEARTBEAT`] every second; QuickJS's interrupt handler, which it calls
+/// regularly while running JS, aborts the running script once the stamp is older than this.
+const HUNG_AFTER: Duration = Duration::from_secs(15);
+
+fn interrupt_when_hung() -> rquickjs::runtime::InterruptHandler {
+    Box::new(|| {
+        let now = engine_ms();
+        let hung = now.saturating_sub(HEARTBEAT.load(Ordering::Relaxed)) > HUNG_AFTER.as_millis() as u64;
+        if hung {
+            // Stop only the script that hung: the code that handles its error (and every other
+            // provider) must run normally, not be interrupted too until the next heartbeat.
+            HEARTBEAT.store(now, Ordering::Relaxed);
+        }
+        hung
+    })
+}
+
 fn engine() -> &'static tokio::runtime::Handle {
     static ENGINE: OnceLock<tokio::runtime::Handle> = OnceLock::new();
     ENGINE.get_or_init(|| {
@@ -64,6 +94,13 @@ fn engine() -> &'static tokio::runtime::Handle {
             .stack_size(16 * 1024 * 1024)
             .spawn(move || {
                 let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("js engine runtime");
+                HEARTBEAT.store(engine_ms(), Ordering::Relaxed);
+                rt.spawn(async {
+                    loop {
+                        tokio::time::sleep(Duration::from_secs(1)).await;
+                        HEARTBEAT.store(engine_ms(), Ordering::Relaxed);
+                    }
+                });
                 let _ = tx.send(rt.handle().clone());
                 rt.block_on(std::future::pending::<()>());
             })
@@ -370,6 +407,7 @@ impl JsProvider {
         // process silently). rquickjs measures it from where each call enters the runtime.
         rt.set_max_stack_size(1024 * 1024).await;
         rt.set_gc_threshold(32 * 1024 * 1024).await;
+        rt.set_interrupt_handler(Some(interrupt_when_hung())).await;
         let ctx = AsyncContext::full(&rt).await.context("quickjs context")?;
 
         let pid = id.to_string();

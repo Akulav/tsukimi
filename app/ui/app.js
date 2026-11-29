@@ -796,7 +796,11 @@ async function settingsView() {
   setView({})
   const v = S.view
   const s = (S.settings = await invoke('get_settings'))
-  const [providers, stats] = await Promise.all([invoke('providers'), invoke('cache_stats')])
+  const [providers, stats, dec] = await Promise.all([
+    invoke('providers'),
+    invoke('cache_stats'),
+    invoke('video_decode').catch(() => null),
+  ])
   if (S.view !== v) return
   const pct = Math.min(100, (stats.bytes / (s.cacheLimitMb * 1024 * 1024)) * 100)
   const sw = (key, label, hint) => `<div class="field"><div class="l"><b>${label}</b><span>${hint}</span></div>
@@ -830,6 +834,13 @@ async function settingsView() {
         <select data-key="preferredProvider"><option value="">Automatic</option>${providers
           .map((p) => `<option value="${esc(p.id)}" ${s.preferredProvider === p.id ? 'selected' : ''}>${esc(p.label)}</option>`)
           .join('')}</select></div>
+      ${
+        dec
+          ? `<div class="field"><div class="l"><b>Video decoding</b><span>${esc(dec.engine ? `${dec.engine}, through ${dec.api}` : dec.api)}${
+              dec.hint ? ` · ${esc(dec.hint)}` : ''
+            }</span></div><span class="chip ${dec.hardware ? 'ok' : 'warn'}">${dec.hardware ? 'Hardware' : 'Software'}</span></div>`
+          : ''
+      }
     </div>
     <div class="panes-2" ${pane('storage')}>
     <div class="panel">

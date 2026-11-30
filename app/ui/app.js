@@ -958,6 +958,8 @@ async function route() {
   const params = new URLSearchParams(qs || '')
   for (const a of $$('#rail a[data-nav]')) a.classList.remove('on')
   const nav = (n) => $(`#rail a[data-nav="${n}"]`)?.classList.add('on')
+  // the search box belongs to Home and Search; on other pages it only covered their own header
+  $('#topbar .searchbox').classList.toggle('hidden', !(path === '/' || path === '' || path === '/search'))
   try {
     if (path === '/' || path === '') {
       nav('home')
@@ -1621,6 +1623,11 @@ document.addEventListener('keydown', (e) => {
   if (typing) return
   if (e.key === '/' || (e.key === 'k' && e.ctrlKey)) {
     e.preventDefault()
+    const box = $('#topbar .searchbox')
+    if (box.classList.contains('hidden')) {
+      box.classList.remove('hidden') // (now, so it can take focus; route() keeps it on Search)
+      location.hash = '#/search'
+    }
     q.focus()
     q.select()
   } else if (e.key === 'Backspace' && location.hash.startsWith('#/anime/')) {

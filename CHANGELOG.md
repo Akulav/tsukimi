@@ -7,6 +7,12 @@ pushed to `main`, GitHub Actions tags, builds and publishes the release.
 
 ## [Unreleased]
 
+## [4.5.1] - 2026-11-30
+
+### Fixed
+- The search box shows only on Home and Search: on the other pages it sat over their own header. `/` (or Ctrl+K)
+  elsewhere opens Search.
+
 ## [4.5.0] - 2026-11-29
 
 ### Security

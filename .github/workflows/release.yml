@@ -1,169 +1,79 @@
+# Release: push a tag vX.Y.Z (the version in the version file) to publish a GitHub Release.
+#  1. ci.yml runs again: the checks, then the builds, which leave the release files as artifacts;
+#  2. the tag must equal the version file and CHANGELOG.md must have that version's section, which becomes the notes;
+#  3. SHA256SUMS.txt is made: the SHA-256 of every release file and of GitHub's two source archives;
+#  4. the release is created with the files and SHA256SUMS.txt; GitHub adds "Source code (zip)" and "(tar.gz)" itself.
+# The names in ASSETS are API: installed copies download their file by name and refuse it unless it matches its line
+# in SHA256SUMS.txt. Never rename them. This file is the same in every Akulav desktop-app repository; only NAME and
+# ASSETS change. The convention is in docs/RELEASING.md.
 name: Release
-
-# Publishes a release by itself: a push to main that changes the version in Cargo.toml
-# (scripts/bump-version.ps1, commit, push) runs the checks and tests, builds Tsukimi for Windows, Linux and
-# macOS (Apple Silicon), creates the tag v<version> on that commit and publishes the release. A version that
-# already has its tag is skipped, so nothing is published twice. The workflow never pushes commits.
-# "Run workflow" on the Actions page does the same for the current version (e.g. after a failed run).
-#
-# Exactly three programs, one per system, and the same file installs and updates
-# (crates/tsukimi-core/src/updater.rs downloads it):
-#   Tsukimi-setup.exe          Windows: the setup wizard (Inno Setup, app/installer/tsukimi.iss) - also the update
-#   tsukimi-linux-x64          Linux: the program; it installs itself (app menu entry) on its first start
-#   tsukimi-macos-arm64        macOS: the program; it installs itself as ~/Applications/Tsukimi.app on its first start
-#   SHA256SUMS.txt             checksums of the three: an update refuses a file that doesn't match
-# The release notes are the version's section of CHANGELOG.md (scripts/release-notes.ps1).
 
 on:
   push:
-    branches: [main]
-    # (this file too: a change to how releases are made publishes the current version if it isn't out yet)
-    paths: [Cargo.toml, .github/workflows/release.yml]
-  workflow_dispatch:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
 
 permissions:
   contents: write
 
-concurrency:
-  group: release
-  cancel-in-progress: false
-
 env:
-  CARGO_TERM_COLOR: always
+  NAME: Tsukimi
+  ASSETS: Tsukimi-setup.exe tsukimi-linux-x64 tsukimi-macos-arm64
 
 jobs:
-  check:
-    name: New version?
-    runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.v.outputs.version }}
-      publish: ${{ steps.v.outputs.publish }}
-      prerelease: ${{ steps.v.outputs.prerelease }}
-    steps:
-      - uses: actions/checkout@v4
-      - id: v
-        run: |
-          v="$(sed -nE 's/^version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' Cargo.toml | head -n1)"
-          echo "Cargo.toml version: $v"
-          echo "version=$v" >> "$GITHUB_OUTPUT"
-          # (versions like 5.0.0-beta.1 become pre-releases)
-          case "$v" in *-*) echo "prerelease=true" ;; *) echo "prerelease=false" ;; esac >> "$GITHUB_OUTPUT"
-          if git ls-remote --exit-code --tags origin "refs/tags/v$v" > /dev/null; then
-            echo "::notice::v$v is already released: nothing to publish (bump the version for a new release)"
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          fi
-
-  tests:
-    name: Tests (${{ matrix.os }})
-    needs: check
-    if: needs.check.outputs.publish == 'true'
-    strategy:
-      matrix:
-        os: [windows-latest, ubuntu-22.04]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Linux desktop libraries (WebKitGTK)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: node --check app/ui/app.js
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo fmt --all -- --check
-      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
-      - run: cargo test --locked --workspace
-
-  build:
-    name: Build (${{ matrix.name }})
-    needs: [check, tests]
-    strategy:
-      matrix:
-        include:
-          - name: windows-x64
-            os: windows-latest
-            bin: tsukimi.exe
-            asset: Tsukimi-setup.exe   # (made by the setup step below: the only Windows file)
-          - name: linux-x64
-            # (the oldest supported Ubuntu: the program then also runs on older Linux systems)
-            os: ubuntu-22.04
-            bin: tsukimi
-            asset: tsukimi-linux-x64
-          - name: macos-arm64
-            # (Apple Silicon only; the linker gives an arm64 program the ad-hoc signature macOS needs to run it)
-            os: macos-15
-            bin: tsukimi
-            asset: tsukimi-macos-arm64
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Linux desktop libraries (WebKitGTK)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: release
-      - name: Build the program (the UI is packed inside)
-        working-directory: app
-        run: npx --yes @tauri-apps/cli@2 build --no-bundle --ci
-      - name: Name it for the release
-        shell: bash
-        run: |
-          mkdir -p dist
-          # (Windows has ONE file, the setup below: it installs and it updates. Linux and macOS: the program
-          # itself, which also updates itself from it)
-          if [ "${{ runner.os }}" != "Windows" ]; then cp "target/release/${{ matrix.bin }}" "dist/${{ matrix.asset }}"; fi
-      - name: Windows setup wizard (Tsukimi-setup.exe, with its uninstaller)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
-          $v = "${{ needs.check.outputs.version }}"
-          & $iscc /Qp "/DAppVersion=$v" "/DExe=$PWD\target\release\tsukimi.exe" "/O$PWD\dist" app\installer\tsukimi.iss
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: macOS program, signed ad hoc (it builds ~/Applications/Tsukimi.app itself on first start)
-        if: runner.os == 'macOS'
-        run: codesign --force --sign - dist/tsukimi-macos-arm64
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.name }}
-          path: dist/*
-          if-no-files-found: error
+  checks:
+    name: Checks and builds
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
 
   release:
-    name: Publish the release
-    needs: [check, build]
+    name: Release
+    needs: checks
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - name: Tag, version and changelog agree
+        run: bash .github/scripts/version.sh "$GITHUB_REF_NAME" > notes.md
+      - uses: actions/download-artifact@v5
         with:
           path: dist
           merge-multiple: true
-      - name: Checksums
-        run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
-      - name: Release notes from CHANGELOG.md
-        shell: pwsh
-        run: ./scripts/release-notes.ps1 -Version "${{ needs.check.outputs.version }}" -OutFile notes.md
-      - name: Tag and publish (the tag v<version> is created on this commit)
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ needs.check.outputs.version }}
-          target_commitish: ${{ github.sha }}
-          name: Tsukimi ${{ needs.check.outputs.version }}
-          body_path: notes.md
-          files: dist/*
-          fail_on_unmatched_files: true
-          prerelease: ${{ needs.check.outputs.prerelease }}
-          make_latest: ${{ needs.check.outputs.prerelease != 'true' }}
+      - name: Exactly the release files
+        run: |
+          want="$(printf '%s\n' $ASSETS | LC_ALL=C sort | xargs)"
+          have="$(ls dist | LC_ALL=C sort | xargs)"
+          [ "$have" = "$want" ] || { ls -l dist; echo "::error::the builds left \"$have\", expected \"$want\""; exit 1; }
+      - name: SHA256SUMS.txt (the release files and the source archives)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          name="${GITHUB_REPOSITORY#*/}-${GITHUB_REF_NAME#v}"
+          mkdir -p src
+          # the source archives exactly as the release page will serve them (the tag exists, so they do already)
+          for ext in tar.gz zip; do
+            curl -fsSL --retry 5 --retry-delay 3 -H "Authorization: Bearer $GH_TOKEN" -o "src/$name.$ext" \
+              "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$GITHUB_REF_NAME.$ext"
+          done
+          { (cd dist && sha256sum $ASSETS); (cd src && sha256sum "$name.tar.gz" "$name.zip"); } > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Downloads in the notes
+        run: |
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          {
+            echo
+            echo "### Downloads"
+            echo
+            for f in $ASSETS; do echo "- [$f]($base/$f)"; done
+            echo "- Source code (zip, tar.gz): below"
+            echo
+            echo "[SHA256SUMS.txt]($base/SHA256SUMS.txt) has the SHA-256 of each; check a download with \`sha256sum -c SHA256SUMS.txt --ignore-missing\`."
+          } >> notes.md
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=(); for f in $ASSETS; do files+=("dist/$f"); done
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$NAME $GITHUB_REF_NAME" --notes-file notes.md \
+            "${files[@]}" SHA256SUMS.txt

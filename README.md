@@ -11,9 +11,10 @@ It finds a working source, starts playback right away and keeps what you downloa
 Made by **Akulav**, inspired by [**dango**](https://github.com/serifpersia/dango) by **serifpersia**.<br/>
 Anime sources available on the [dango provider registry](https://github.com/serifpersia/dango-providers).
 
-[![Latest release](https://img.shields.io/github/v/release/Akulav/local-anime?style=for-the-badge&label=release&color=e5383b)](https://github.com/Akulav/local-anime/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/Akulav/local-anime/total?style=for-the-badge&color=f4b740)](https://github.com/Akulav/local-anime/releases)
-[![Build](https://img.shields.io/github/actions/workflow/status/Akulav/local-anime/release.yml?branch=main&style=for-the-badge&label=build)](https://github.com/Akulav/local-anime/actions/workflows/release.yml)
+[![Version](https://img.shields.io/github/v/release/Akulav/tsukimi?style=for-the-badge&label=version&color=8b5cf6)](CHANGELOG.md)
+[![Downloads](https://img.shields.io/github/downloads/Akulav/tsukimi/total?style=for-the-badge&color=f4b740)](https://github.com/Akulav/tsukimi/releases)
+[![Commits](https://img.shields.io/github/last-commit/Akulav/tsukimi/main?style=for-the-badge&label=updated)](https://github.com/Akulav/tsukimi/commits/main)
+[![Build](https://img.shields.io/github/actions/workflow/status/Akulav/tsukimi/ci.yml?branch=main&style=for-the-badge&label=build)](https://github.com/Akulav/tsukimi/actions/workflows/ci.yml)
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=flat-square&logo=windows&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-x64-FCC624?style=flat-square&logo=linux&logoColor=black)
@@ -21,7 +22,9 @@ Anime sources available on the [dango provider registry](https://github.com/seri
 ![Rust](https://img.shields.io/badge/made%20with-Rust%20%2B%20Tauri-B7410E?style=flat-square&logo=rust&logoColor=white)
 ![License](https://img.shields.io/badge/license-source--available-5c6270?style=flat-square)
 
-### [⬇ Download the latest release](https://github.com/Akulav/local-anime/releases/latest)
+### [⬇ Download the latest release](https://github.com/Akulav/tsukimi/releases/latest)
+
+<sub>Every version is a <a href="https://github.com/Akulav/tsukimi/releases">GitHub Release</a> with one file per system, its source archives (.zip, .tar.gz) and <code>SHA256SUMS.txt</code> with the SHA-256 checksum of each.</sub>
 
 </div>
 
@@ -33,9 +36,9 @@ One file per system. The same file installs Tsukimi the first time and updates i
 
 | Platform | File | Notes |
 | :-- | :-- | :-- |
-| 🪟 **Windows 10 / 11** (x64) | [`Tsukimi-setup.exe`](https://github.com/Akulav/local-anime/releases/latest/download/Tsukimi-setup.exe) | Asks where to install. No admin rights needed. Needs WebView2 (built into Windows 11). |
-| 🐧 **Linux** (x64) | [`tsukimi-linux-x64`](https://github.com/Akulav/local-anime/releases/latest/download/tsukimi-linux-x64) | WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`, `libgtk-3-0`) |
-| 🍎 **macOS** (Apple Silicon) | [`tsukimi-macos-arm64`](https://github.com/Akulav/local-anime/releases/latest/download/tsukimi-macos-arm64) | macOS 11+ |
+| 🪟 **Windows 10 / 11** (x64) | [`Tsukimi-setup.exe`](https://github.com/Akulav/tsukimi/releases/latest/download/Tsukimi-setup.exe) | Asks where to install. No admin rights needed. Needs WebView2 (built into Windows 11). |
+| 🐧 **Linux** (x64) | [`tsukimi-linux-x64`](https://github.com/Akulav/tsukimi/releases/latest/download/tsukimi-linux-x64) | WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`, `libgtk-3-0`) |
+| 🍎 **macOS** (Apple Silicon) | [`tsukimi-macos-arm64`](https://github.com/Akulav/tsukimi/releases/latest/download/tsukimi-macos-arm64) | macOS 11+ |
 
 Every release also ships `SHA256SUMS.txt` so you can verify your download.
 
@@ -201,13 +204,13 @@ See [CLAUDE.md](CLAUDE.md) for a deeper architecture tour.
 
 ### Publishing a release
 
-1. Note changes under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md), then
-   `powershell -File scripts/bump-version.ps1` (patch, or `minor` | `major` | `1.2.3`).
-2. Push to `main`.
-3. If no release with that version exists, the **Release** workflow runs the tests, builds all three systems, tags the
-   commit `vX.Y.Z` and publishes a GitHub release with exactly three programs, `Tsukimi-setup.exe`,
-   `tsukimi-linux-x64` and `tsukimi-macos-arm64`, plus `SHA256SUMS.txt`. The **CI** workflow checks every push and
-   pull request on all three systems.
+Releases follow the convention shared by every Akulav app ([docs/RELEASING.md](docs/RELEASING.md)):
+
+1. Note changes under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md), then `powershell -File scripts/bump-version.ps1` (patch, or `minor` | `major` | `1.2.3`).
+2. Commit as `vX.Y.Z: …`, tag `vX.Y.Z` and push the commit and the tag (`scripts/release.ps1` checks everything first, then does both).
+3. The tag runs [`release.yml`](.github/workflows/release.yml): the checks and builds in
+   [`ci.yml`](.github/workflows/ci.yml) run again, then a GitHub release is published with exactly `Tsukimi-setup.exe`, `tsukimi-linux-x64` and `tsukimi-macos-arm64`,
+   plus `SHA256SUMS.txt` (which also covers the source archives). The notes come from the changelog.
 
 ### How updates are applied
 
@@ -237,6 +240,8 @@ Requirements: a recent stable Rust toolchain and Node.js (for the Tauri CLI). Wi
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it works inside and where each piece of the code lives
 - [docs/gpui-port.md](docs/gpui-port.md): the plan for moving the Windows window to GPUI
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version
+- [docs/API.md](docs/API.md): the API reference: the commands the window calls, the local streaming server, the provider registry, the data folder and the update check
+- [docs/RELEASING.md](docs/RELEASING.md): versions, the changelog, and how a tag becomes a GitHub release with checksums
 - [CLAUDE.md](CLAUDE.md): notes and rules for working on the code
 
 ## 🙏 Credits

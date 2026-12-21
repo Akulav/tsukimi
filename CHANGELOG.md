@@ -2,10 +2,23 @@
 
 All notable changes to Tsukimi (formerly dango). The format follows [Keep a Changelog](https://keepachangelog.com/),
 versions follow [Semantic Versioning](https://semver.org/). Note changes under **[Unreleased]** as you go;
-`scripts\bump-version.ps1 [patch|minor|major|x.y.z]` turns that section into the new version; once that commit is
-pushed to `main`, GitHub Actions tags, builds and publishes the release.
+`scripts\bump-version.ps1 [patch|minor|major|x.y.z]` turns that section into the new version; pushing the tag `vX.Y.Z`
+publishes the release ([docs/RELEASING.md](docs/RELEASING.md)).
 
 ## [Unreleased]
+
+## [4.5.2] - 2026-12-21
+
+### Added
+
+- [docs/API.md](docs/API.md): the full API reference (window commands, local streaming server, provider registry, data folder, update check).
+- [docs/RELEASING.md](docs/RELEASING.md): versions, the changelog and how a tag becomes a release with checksums.
+
+### Changed
+
+- Releases follow the convention shared by every Akulav app ([docs/RELEASING.md](docs/RELEASING.md)): pushing a `vX.Y.Z` tag publishes the release (a push to `main` only runs the checks), and `SHA256SUMS.txt` now also lists the SHA-256 of the source archives. The workflows are `ci.yml` (checks and builds) and `release.yml`. The release file names are unchanged, so installed copies keep updating.
+- `scripts/release.ps1` pushes `main`, then tags `vX.Y.Z` and pushes the tag.
+- Links point at the repository's current name, `Akulav/tsukimi`.
 
 ## [4.5.1] - 2026-11-30
 

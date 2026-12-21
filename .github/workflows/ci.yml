@@ -1,22 +1,37 @@
+# CI: checks on every push to main and every pull request on all three systems (formatting, the UI script parses,
+# Clippy without warnings, the tests, the Windows setup compiles). release.yml runs it again for a tag, and then the
+# three release builds run too: their files are the artifacts it publishes. "Version" is the same in every Akulav
+# repository (docs/RELEASING.md).
 name: CI
-
-# Checks every push to main and every pull request on all three systems: formatting, the UI script parses,
-# clippy without warnings, the tests, and that the Windows setup compiles. Releases are made by release.yml.
 
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: The version file and CHANGELOG.md agree
+        run: bash .github/scripts/version.sh
+
+
   lint:
     name: Format and UI script
     runs-on: ubuntu-latest
@@ -55,3 +70,71 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
           & $iscc /Qp "/DAppVersion=0.0.0" "/DExe=$PWD\target\debug\tsukimi.exe" "/O$env:RUNNER_TEMP" app\installer\tsukimi.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  # --- Release builds (only when release.yml runs this for a tag) ----------
+  build:
+    name: Build (${{ matrix.name }})
+    needs: [version, app]
+    if: github.ref_type == 'tag'
+    strategy:
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+            bin: tsukimi.exe
+            asset: Tsukimi-setup.exe   # (made by the setup step below: the only Windows file)
+          - name: linux-x64
+            # (the oldest supported Ubuntu: the program then also runs on older Linux systems)
+            os: ubuntu-22.04
+            bin: tsukimi
+            asset: tsukimi-linux-x64
+          - name: macos-arm64
+            # (Apple Silicon only; the linker gives an arm64 program the ad-hoc signature macOS needs to run it)
+            os: macos-15
+            bin: tsukimi
+            asset: tsukimi-macos-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux desktop libraries (WebKitGTK)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+      - name: Build the program (the UI is packed inside)
+        working-directory: app
+        run: npx --yes @tauri-apps/cli@2 build --no-bundle --ci
+      - name: Name it for the release
+        shell: bash
+        run: |
+          mkdir -p dist
+          # (Windows has ONE file, the setup below: it installs and it updates. Linux and macOS: the program
+          # itself, which also updates itself from it)
+          if [ "${{ runner.os }}" != "Windows" ]; then cp "target/release/${{ matrix.bin }}" "dist/${{ matrix.asset }}"; fi
+      - name: Version for the setup
+        if: runner.os == 'Windows'
+        id: v
+        shell: bash
+        run: echo "version=$(bash .github/scripts/version.sh)" >> "$GITHUB_OUTPUT"
+      - name: Windows setup wizard (Tsukimi-setup.exe, with its uninstaller)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          $v = "${{ steps.v.outputs.version }}"
+          & $iscc /Qp "/DAppVersion=$v" "/DExe=$PWD\target\release\tsukimi.exe" "/O$PWD\dist" app\installer\tsukimi.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: macOS program, signed ad hoc (it builds ~/Applications/Tsukimi.app itself on first start)
+        if: runner.os == 'macOS'
+        run: codesign --force --sign - dist/tsukimi-macos-arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error

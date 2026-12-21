@@ -53,7 +53,7 @@ app/                       Tauri shell (package + binary `tsukimi`)
   icons/                   source.svg + the generated set (png, ico, icns)
 scripts/                   bump-version.ps1, release.ps1, release-notes.ps1, installer-images.ps1
 tools/js-vendor/           npm project that builds js/vendor.js and copies hls.js
-.github/workflows/         ci.yml (fmt, clippy, tests on 3 systems, setup compiles), release.yml (version → tests → builds → tag → release)
+.github/workflows/         ci.yml (version, fmt, clippy, tests on 3 systems, setup compiles; the 3 builds on a tag), release.yml (on a vX.Y.Z tag)
 ```
 
 ## Commands
@@ -77,9 +77,11 @@ On Windows git may not be on PATH: GitHub Desktop's copy is under `%LOCALAPPDATA
 ## Releases and updates
 
 - Version: only edit `[workspace.package].version` in the root `Cargo.toml` (use `scripts/bump-version.ps1`, which also
-  fixes `Cargo.lock` and opens the CHANGELOG section). Pushing a new version to `main` publishes a release (tag `vX.Y.Z`
-  on that commit). The release body is that version's CHANGELOG section (`scripts/release-notes.ps1` fails on an empty
-  one). The workflow never pushes commits.
+  fixes `Cargo.lock` and opens the CHANGELOG section). The convention shared by every Akulav app (docs/RELEASING.md):
+  commit `vX.Y.Z: <summary>`, then `scripts/release.ps1` pushes `main` and the tag `vX.Y.Z`; the tag runs `release.yml`
+  (ci.yml with its tag-only builds → `SHA256SUMS.txt`, also covering the source archives → release). The release body is
+  that version's CHANGELOG section (`.github/scripts/version.sh`; `scripts/release-notes.ps1` checks it locally). The
+  workflow never pushes commits.
 - One file per system, the same file installs and updates: `Tsukimi-setup.exe`, `tsukimi-linux-x64`,
   `tsukimi-macos-arm64` (exactly three programs) and `SHA256SUMS.txt`. Linux and macOS install themselves on first start
   (`install.rs`: into a folder the user picks, default ~/.local/share/tsukimi or ~/Applications/Tsukimi/Tsukimi.app;

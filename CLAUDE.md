@@ -4,8 +4,8 @@ Guidance for working on this repository.
 
 ## What this is
 
-Tsukimi (formerly dango) is a desktop anime player written in Rust (Tauri 2) for Windows, Linux and macOS (Apple
-Silicon). It replaced an earlier Node.js/React web app (see git history before the Rust rewrite). Streams come from the
+Tsukimi (formerly dango) is a desktop anime player written in Rust (Tauri 2) for Windows and Linux
+(macOS builds stopped with 4.6.0; its code is still there, unpublished and no longer checked by CI). It replaced an earlier Node.js/React web app (see git history before the Rust rewrite). Streams come from the
 remote **provider registry** (`serifpersia/dango-providers`). Those provider modules are JavaScript and run unmodified
 inside an embedded QuickJS engine.
 
@@ -22,7 +22,7 @@ Cargo.toml                 workspace; [workspace.package].version is THE app ver
 CHANGELOG.md               release notes source: note changes under [Unreleased]
 crates/tsukimi-core/       all logic, no UI dependency
   src/lib.rs               `Tsukimi` facade + `Paths` (data / cache / downloads): services, background tasks, image localisation
-  src/updater.rs           GitHub release check, SHA256SUMS-verified download, Windows setup / unix swap + relaunch
+  src/updater.rs           GitHub release check, checksum-verified download, Windows setup / unix swap + relaunch
   src/js.rs                QuickJS runtime per provider + `__host` functions (http, sleep, cache, url, crypto, anilist)
   js/prelude.js            Node/WHATWG shims (fetch, URL, timers, TextEncoder, AbortSignal…) and the `ctx` object
   js/vendor.js             GENERATED bundle of cheerio + buffer (tools/js-vendor), do not edit by hand
@@ -79,12 +79,13 @@ On Windows git may not be on PATH: GitHub Desktop's copy is under `%LOCALAPPDATA
 - Version: only edit `[workspace.package].version` in the root `Cargo.toml` (use `scripts/bump-version.ps1`, which also
   fixes `Cargo.lock` and opens the CHANGELOG section). The convention shared by every Akulav app (docs/RELEASING.md):
   commit `vX.Y.Z: <summary>`, then `scripts/release.ps1` pushes `main` and the tag `vX.Y.Z`; the tag runs `release.yml`
-  (ci.yml with its tag-only builds → `SHA256SUMS.txt`, also covering the source archives → release). The release body is
+  (ci.yml with its tag-only builds → checksums, also covering the source archives → release). The release body is
   that version's CHANGELOG section (`.github/scripts/version.sh`; `scripts/release-notes.ps1` checks it locally). The
   workflow never pushes commits.
-- One file per system, the same file installs and updates: `Tsukimi-setup.exe`, `tsukimi-linux-x64`,
-  `tsukimi-macos-arm64` (exactly three programs) and `SHA256SUMS.txt`. Linux and macOS install themselves on first start
-  (`install.rs`: into a folder the user picks, default ~/.local/share/tsukimi or ~/Applications/Tsukimi/Tsukimi.app;
+- One file per system, the same file installs and updates: `tsukimi-X.Y.Z-windows-x64-setup.exe`,
+  `tsukimi-X.Y.Z-linux-x64` and `tsukimi-X.Y.Z-SHA256SUMS.txt` (and the pre-4.6.0 names while `OLD_NAMES` in
+  release.yml is on). Linux installs itself on first start
+  (`install.rs`: into a folder the user picks, default ~/.local/share/tsukimi;
   remembered in `<config>/tsukimi/install-dir`). Renaming any of them
   breaks updates of installed copies (`updater::asset_name`).
 - The setup's `AppId` GUID in `tsukimi.iss` must never change. The setup removes an old dango NSIS install (program,
@@ -143,7 +144,7 @@ On Windows git may not be on PATH: GitHub Desktop's copy is under `%LOCALAPPDATA
    next provider (in rank order), keeping the playback position.
 9. **Updates** (`updater.rs`): `Tsukimi::start` cleans up the last update and checks 20 s after start, then every 6 h
    (setting `checkUpdates`). The UI reads `update_status` once a minute (and every 0.7 s while installing);
-   `install_update` downloads, verifies against `SHA256SUMS.txt`, then Windows starts the setup detached with
+   `install_update` downloads, verifies against the release's checksums, then Windows starts the setup detached with
    `/SILENT /LAUNCH=1 /DIR=<exe dir>` and the app exits; Linux/macOS swap the binary (`.old` kept until next start) and
    relaunch through `sh -c "sleep 2; …"` (the single-instance plugin would otherwise hand the start back to us).
 

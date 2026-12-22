@@ -5,11 +5,11 @@ members = ["crates/tsukimi-core", "app"]
 [workspace.package]
 # THE app version: scripts/bump-version.ps1 changes it (with Cargo.lock and CHANGELOG.md); pushing a new
 # version to main publishes a release (.github/workflows/release.yml).
-version = "4.5.2"
+version = "4.6.0"
 edition = "2021"
 license = "LicenseRef-Akulav-Source-Available-1.0"
 authors = ["Akulav", "serifpersia"]
-repository = "https://github.com/Akulav/local-anime"
+repository = "https://github.com/Akulav/tsukimi"
 
 [workspace.dependencies]
 anyhow = "1"

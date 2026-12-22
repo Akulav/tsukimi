@@ -10,7 +10,8 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $changelog = [IO.File]::ReadAllText((Join-Path $root "CHANGELOG.md"))
 
-$v = [regex]::Escape($Version.TrimStart("v"))
+$num = $Version.TrimStart("v")
+$v = [regex]::Escape($num)
 $m = [regex]::Match($changelog, "(?ms)^## \[$v\][^\r\n]*\r?\n(.*?)(?=^## \[|\z)")
 if (-not $m.Success) { throw "CHANGELOG.md has no section for version $Version" }
 
@@ -21,9 +22,8 @@ if (-not $content) { throw "CHANGELOG.md section for $Version is empty - describ
 
 $body += "`n`n---`n" +
     "| System | Download | |`n|---|---|---|`n" +
-    "| **Windows** 10/11 x64 | ``Tsukimi-setup.exe`` | setup wizard, per user, no admin rights |`n" +
-    "| **macOS** Apple Silicon | ``tsukimi-macos-arm64`` | ``chmod +x tsukimi-macos-arm64`` and run it: it installs itself (~/Applications) |`n" +
-    "| **Linux** x64 | ``tsukimi-linux-x64`` | ``chmod +x tsukimi-linux-x64`` and run it: it installs itself (app menu) |`n`n" +
-    "Already have Tsukimi? Use **Update** in the app (sidebar or Settings). Every file is listed in ``SHA256SUMS.txt``.`n`n" +
+    "| **Windows** 10/11 x64 | ``tsukimi-$num-windows-x64-setup.exe`` | setup wizard, per user, no admin rights |`n" +
+    "| **Linux** x64 | ``tsukimi-$num-linux-x64`` | ``chmod +x tsukimi-$num-linux-x64`` and run it: it installs itself (app menu) |`n`n" +
+    "Already have Tsukimi? Use **Update** in the app (sidebar or Settings). Every file is listed in ``tsukimi-$num-SHA256SUMS.txt``.`n`n" +
     "Made by Akulav, inspired by dango by serifpersia."
 if ($OutFile) { [IO.File]::WriteAllText($OutFile, $body) } else { $body }

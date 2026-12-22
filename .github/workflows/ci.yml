@@ -48,7 +48,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-22.04, macos-15]
+        os: [windows-latest, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -88,11 +88,6 @@ jobs:
             os: ubuntu-22.04
             bin: tsukimi
             asset: tsukimi-linux-x64
-          - name: macos-arm64
-            # (Apple Silicon only; the linker gives an arm64 program the ad-hoc signature macOS needs to run it)
-            os: macos-15
-            bin: tsukimi
-            asset: tsukimi-macos-arm64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -113,7 +108,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist
-          # (Windows has ONE file, the setup below: it installs and it updates. Linux and macOS: the program
+          # (Windows has ONE file, the setup below: it installs and it updates. Linux: the program
           # itself, which also updates itself from it)
           if [ "${{ runner.os }}" != "Windows" ]; then cp "target/release/${{ matrix.bin }}" "dist/${{ matrix.asset }}"; fi
       - name: Version for the setup
@@ -130,9 +125,6 @@ jobs:
           $v = "${{ steps.v.outputs.version }}"
           & $iscc /Qp "/DAppVersion=$v" "/DExe=$PWD\target\release\tsukimi.exe" "/O$PWD\dist" app\installer\tsukimi.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: macOS program, signed ad hoc (it builds ~/Applications/Tsukimi.app itself on first start)
-        if: runner.os == 'macOS'
-        run: codesign --force --sign - dist/tsukimi-macos-arm64
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}

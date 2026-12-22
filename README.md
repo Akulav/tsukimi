@@ -18,13 +18,14 @@ Anime sources available on the [dango provider registry](https://github.com/seri
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=flat-square&logo=windows&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-x64-FCC624?style=flat-square&logo=linux&logoColor=black)
-![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-000000?style=flat-square&logo=apple&logoColor=white)
 ![Rust](https://img.shields.io/badge/made%20with-Rust%20%2B%20Tauri-B7410E?style=flat-square&logo=rust&logoColor=white)
 ![License](https://img.shields.io/badge/license-source--available-5c6270?style=flat-square)
 
+[Features](#-features) · [Getting started](#-getting-started) · [Your data](#-where-your-data-lives) · [Command line](#%EF%B8%8F-command-line) · [Keyboard](#%EF%B8%8F-keyboard) · [Troubleshooting](#-troubleshooting) · [Docs](#-documentation)
+
 ### [⬇ Download the latest release](https://github.com/Akulav/tsukimi/releases/latest)
 
-<sub>Every version is a <a href="https://github.com/Akulav/tsukimi/releases">GitHub Release</a> with one file per system, its source archives (.zip, .tar.gz) and <code>SHA256SUMS.txt</code> with the SHA-256 checksum of each.</sub>
+<sub>Every version is a <a href="https://github.com/Akulav/tsukimi/releases">GitHub Release</a> with one file per system, its source archives (.zip, .tar.gz) and their SHA-256 checksums.</sub>
 
 </div>
 
@@ -36,11 +37,10 @@ One file per system. The same file installs Tsukimi the first time and updates i
 
 | Platform | File | Notes |
 | :-- | :-- | :-- |
-| 🪟 **Windows 10 / 11** (x64) | [`Tsukimi-setup.exe`](https://github.com/Akulav/tsukimi/releases/latest/download/Tsukimi-setup.exe) | Asks where to install. No admin rights needed. Needs WebView2 (built into Windows 11). |
-| 🐧 **Linux** (x64) | [`tsukimi-linux-x64`](https://github.com/Akulav/tsukimi/releases/latest/download/tsukimi-linux-x64) | WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`, `libgtk-3-0`) |
-| 🍎 **macOS** (Apple Silicon) | [`tsukimi-macos-arm64`](https://github.com/Akulav/tsukimi/releases/latest/download/tsukimi-macos-arm64) | macOS 11+ |
+| 🪟 **Windows 10 / 11** (x64) | [`tsukimi-X.Y.Z-windows-x64-setup.exe`](https://github.com/Akulav/tsukimi/releases/latest) | Asks where to install. No admin rights needed. Needs WebView2 (built into Windows 11). |
+| 🐧 **Linux** (x64) | [`tsukimi-X.Y.Z-linux-x64`](https://github.com/Akulav/tsukimi/releases/latest) | WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`, `libgtk-3-0`) |
 
-Every release also ships `SHA256SUMS.txt` so you can verify your download.
+Every release also has `tsukimi-X.Y.Z-SHA256SUMS.txt`, so you can check your download.
 
 ## ✨ Features
 
@@ -71,7 +71,7 @@ Every release also ships `SHA256SUMS.txt` so you can verify your download.
 - Playback goes through a local streaming cache that downloads ahead of the playhead: instant seeking, no buffering.
 - Continue watching, library, resume, autoplay, skip intro/outro, subtitles, SUB/DUB.
 - Native Rust + Tauri. No browser tab, no server to run.
-- Video is decoded on the GPU (NVIDIA, AMD, Intel, Apple) through the system's web engine; Settings → Playback shows
+- Video is decoded on the GPU (NVIDIA, AMD, Intel) through the system's web engine; Settings → Playback shows
   which engine and why, if it falls back to the CPU.
 
 </td>
@@ -89,7 +89,7 @@ Every release also ships `SHA256SUMS.txt` so you can verify your download.
 ## 🚀 Getting started
 
 ### Windows
-1. Download **`Tsukimi-setup.exe`** and run it.
+1. Download **`tsukimi-X.Y.Z-windows-x64-setup.exe`** and run it.
 2. Pick the install folder (default `%LOCALAPPDATA%\Programs\Tsukimi`, any folder you can write to works,
    e.g. `D:\Anime\Tsukimi`; your downloads go there too). It adds Start-menu and (optional) Desktop shortcuts and an
    entry in *Settings → Apps*.
@@ -99,20 +99,12 @@ Uninstall from *Settings → Apps*. The uninstaller asks whether to delete your 
 
 ### Linux
 ```bash
-chmod +x tsukimi-linux-x64
-./tsukimi-linux-x64
+chmod +x tsukimi-*-linux-x64
+./tsukimi-*-linux-x64
 ```
 It asks for an install folder with your system's folder picker (default `~/.local/share/tsukimi`; or pass
 `--install-dir <folder>`), copies itself there and adds an app-menu entry. Cancelling runs it from where it is.
 Running a newer download later updates the installed copy in its folder. Uninstall with `<folder>/tsukimi --uninstall`.
-
-### macOS (Apple Silicon)
-```bash
-chmod +x tsukimi-macos-arm64
-xattr -d com.apple.quarantine tsukimi-macos-arm64
-./tsukimi-macos-arm64
-```
-It asks for an install folder (default `~/Applications/Tsukimi`) and creates `Tsukimi.app` there.
 
 > 💡 Want it portable? Put an empty file named `portable` next to the program (or set `TSUKIMI_DATA_DIR=<dir>`).
 
@@ -129,8 +121,8 @@ It asks for an install folder (default `~/Applications/Tsukimi`) and creates `Ts
 
 **In the install folder you chose**, in `data/` next to the program. Install on `D:\Anime\Tsukimi` and your library,
 cache and downloaded episodes go to `D:\Anime\Tsukimi\data`; nothing goes to `%APPDATA%`, `~/.local/share` or `~/.cache`.
-The folder is remembered (Windows: by the setup; Linux/macOS: in `~/.config/tsukimi/install-dir` or
-`~/Library/Application Support/tsukimi/install-dir`), so updates keep everything in place. Data from Tsukimi 4.1 and
+The folder is remembered (Windows: by the setup; Linux: in
+`~/.config/tsukimi/install-dir`), so updates keep everything in place. Data from Tsukimi 4.1 and
 older (the OS's per-user folders) and from dango is moved in on the first start, also when the install folder is on
 another drive.
 
@@ -140,7 +132,7 @@ another drive.
 | `data/downloads/` | downloaded episodes (never touched by cache cleanup) |
 | `data/cache/` | stream cache (size and age limits in Settings) |
 | `data/remote-providers/` | provider modules from the registry |
-| `data/webview/` | the window's own browser data (Windows/Linux; macOS keeps it in `~/Library/WebKit`) |
+| `data/webview/` | the window's own browser data |
 | `data/tsukimi.log`, `data/crash.log` | logs |
 | `.tsukimi-install` | marks the install folder (holds the installed version) |
 
@@ -149,9 +141,9 @@ another drive.
 | Flag | Meaning |
 | :-- | :-- |
 | `--version` | Print the version and exit |
-| `--here` | Linux / macOS: run where the program is instead of installing it |
-| `--install-dir <folder>` | Linux / macOS: install into this folder without asking |
-| `--uninstall [--delete-data]` | Linux / macOS: remove the program and its menu entry / app (and the data) |
+| `--here` | Linux: run where the program is instead of installing it |
+| `--install-dir <folder>` | Linux: install into this folder without asking |
+| `--uninstall [--delete-data]` | Linux: remove the program and its menu entry / app (and the data) |
 
 ## ⌨️ Keyboard
 
@@ -181,7 +173,6 @@ with the app's permissions: only use registries you trust as much as the app its
 | A provider needs a cookie | Providers behind Cloudflare need `cf_clearance` and the matching user-agent in Settings → Providers. |
 | A download keeps failing | The Downloads page shows the error and when it retries; other providers are tried automatically. |
 | Something crashed | `crash.log` and `tsukimi.log` in the data folder (Settings shows its path). |
-| macOS: "Tsukimi can't be opened" | Right-click Tsukimi → *Open* (the app is signed ad hoc). |
 | Windows: blank window | Install the [WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/). |
 
 <details>
@@ -209,15 +200,15 @@ Releases follow the convention shared by every Akulav app ([docs/RELEASING.md](d
 1. Note changes under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md), then `powershell -File scripts/bump-version.ps1` (patch, or `minor` | `major` | `1.2.3`).
 2. Commit as `vX.Y.Z: …`, tag `vX.Y.Z` and push the commit and the tag (`scripts/release.ps1` checks everything first, then does both).
 3. The tag runs [`release.yml`](.github/workflows/release.yml): the checks and builds in
-   [`ci.yml`](.github/workflows/ci.yml) run again, then a GitHub release is published with exactly `Tsukimi-setup.exe`, `tsukimi-linux-x64` and `tsukimi-macos-arm64`,
-   plus `SHA256SUMS.txt` (which also covers the source archives). The notes come from the changelog.
+   [`ci.yml`](.github/workflows/ci.yml) run again, then a GitHub release is published with `tsukimi-X.Y.Z-windows-x64-setup.exe`, `tsukimi-X.Y.Z-linux-x64`
+   and `tsukimi-X.Y.Z-SHA256SUMS.txt` (which also covers the source archives). The notes come from the changelog.
 
 ### How updates are applied
 
-An update downloads this system's file, checks it against `SHA256SUMS.txt` (a mismatch changes nothing), then
+An update downloads this system's file, checks it against the release's checksums (a mismatch changes nothing), then
 
 - **Windows:** runs `Tsukimi-setup.exe` silently on your install folder; it replaces the program and starts it.
-- **Linux / macOS:** swaps the program in place (macOS: inside Tsukimi.app, which is re-signed) and starts it again.
+- **Linux:** swaps the program in place and starts it again.
 
 A copy built from source never replaces itself with a download.
 

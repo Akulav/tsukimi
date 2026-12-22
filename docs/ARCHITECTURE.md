@@ -81,7 +81,7 @@ database. Everything (database, logs, cache, downloads, the webview's data) live
 
 ## Updates and releases
 
-`updater.rs` checks GitHub 20 s after start and every 6 h, verifies downloads against `SHA256SUMS.txt`, then runs
-the Windows setup silently or swaps the program on Linux / macOS and relaunches. A release has exactly three
-programs (`Tsukimi-setup.exe`, `tsukimi-linux-x64`, `tsukimi-macos-arm64`); the same file installs and updates.
+`updater.rs` checks GitHub 20 s after start and every 6 h, verifies downloads against the release's checksums, then runs
+the Windows setup silently or swaps the program on Linux and relaunches. A release has two
+programs (`tsukimi-X.Y.Z-windows-x64-setup.exe`, `tsukimi-X.Y.Z-linux-x64`); the same file installs and updates.
 Versions continue from dango's 4.x because the registry's `minDango` compares against them.

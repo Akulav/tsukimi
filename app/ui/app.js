@@ -780,7 +780,7 @@ function aboutView() {
       <p>Made by <b>Akulav</b>, inspired by <b>dango</b> by <b>serifpersia</b>, the original app this one is rebuilt from: ${link('https://github.com/serifpersia/dango')}</p>
       <p>Anime sources available on the dango provider registry, maintained by serifpersia: ${link('https://github.com/serifpersia/dango-providers')}</p>
       <dl>
-        <dt>Source code</dt><dd>${link('https://github.com/Akulav/local-anime')}</dd>
+        <dt>Source code</dt><dd>${link('https://github.com/Akulav/tsukimi')}</dd>
         <dt>Metadata &amp; artwork</dt><dd>${link('https://anilist.co', 'AniList')}</dd>
         <dt>Intro &amp; outro times</dt><dd>${link('https://aniskip.com', 'AniSkip')}</dd>
         <dt>Built with</dt><dd>Rust, Tauri, QuickJS (rquickjs), hls.js, cheerio</dd>

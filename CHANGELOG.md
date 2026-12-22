@@ -7,6 +7,17 @@ publishes the release ([docs/RELEASING.md](docs/RELEASING.md)).
 
 ## [Unreleased]
 
+## [4.6.0] - 2026-12-22
+
+### Changed
+
+- Release files are named the same way in every Akulav project: `tsukimi-X.Y.Z-windows-x64-setup.exe`, `tsukimi-X.Y.Z-linux-x64` and `tsukimi-X.Y.Z-SHA256SUMS.txt`. The app looks for these names from now on. This release also carries the old names, so installed copies update to it as usual.
+- The update check and the links in the app use the repository's current address, `Akulav/tsukimi`, instead of its earlier name.
+
+### Removed
+
+- macOS builds: releases are for Windows and Linux only. Installed macOS copies keep working but get no more updates.
+
 ## [4.5.2] - 2026-12-21
 
 ### Added

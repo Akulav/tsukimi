@@ -31,7 +31,7 @@ readable message. Long work never blocks the window: the commands are async or r
 | `install_update` | none | Downloads, verifies and starts the update (see [Update check](#update-check)) |
 | `get_settings`, `set_settings` | `settings` | Read / replace the settings (the stored, normalised copy is returned) |
 | `providers`, `refresh_providers` | none | Loaded providers and their state / reload them from the registry |
-| `video_decode` | none | Which hardware decodes video here (WebView2 → D3D11 on NVIDIA, AMD or Intel; GStreamer VA-API on Linux, with a warning when its plugin is missing; VideoToolbox on macOS) |
+| `video_decode` | none | Which hardware decodes video here (WebView2 → D3D11 on NVIDIA, AMD or Intel; GStreamer VA-API on Linux, with a warning when its plugin is missing) |
 
 ### Browsing and playing
 
@@ -113,7 +113,7 @@ tsukimi [--version] [--here] [--install-dir <folder>] [--uninstall [--delete-dat
 | Option | Effect |
 |---|---|
 | `--version` | Print the version and quit |
-| `--here` | Linux/macOS: run where it is, without installing |
+| `--here` | Linux: run where it is, without installing |
 | `--install-dir <folder>` | Linux: install into this folder without asking |
 | `--uninstall [--delete-data]` | Linux: remove the program, and with `--delete-data` its data too |
 | `--after-update` | Internal: passed after an update swapped the program in |
@@ -128,7 +128,7 @@ tsukimi [--version] [--here] [--install-dir <folder>] [--uninstall [--delete-dat
 
 ## Data folder
 
-`data/` in the folder Tsukimi lives in: the install folder (next to the program; on macOS next to `Tsukimi.app`), never
+`data/` in the folder Tsukimi lives in: the install folder (next to the program), never
 the system's app-data folders.
 
 | Path | Contents |
@@ -158,14 +158,12 @@ Cloudflare) and `check_updates`.
 ## Update check
 
 20 s after start and every 6 hours (Settings → Updates), or with **Check for updates**: `GET
-https://api.github.com/repos/Akulav/local-anime/releases/latest` (the repository's earlier name, which GitHub
-redirects to `Akulav/tsukimi`), the tag compared as SemVer after dropping `v`. The download must match its line in
-`SHA256SUMS.txt`; if the download or the checksum fails, nothing changes. A copy built from source is never replaced.
+https://api.github.com/repos/Akulav/tsukimi/releases/latest`, the tag compared as SemVer after dropping `v`. The download must match its line in
+the release's checksums; if the download or the checksum fails, nothing changes. A copy built from source is never replaced.
 
 - **Windows:** `Tsukimi-setup.exe` runs on this install's folder with `/SILENT`; Tsukimi exits and the setup replaces
   the program (library, settings and downloads stay) and starts it again.
-- **Linux / macOS:** the program is swapped in (the old one kept as `.old` until the next start) and started again; on
-  macOS inside `Tsukimi.app`, which is re-signed ad hoc and reopened.
+- **Linux:** the program is swapped in (the old one kept as `.old` until the next start) and started again.
 
 ### Release files
 
@@ -173,7 +171,6 @@ Their names are API: installed copies look for them. They never change.
 
 | File | System |
 |---|---|
-| `Tsukimi-setup.exe` | Windows x64: Inno Setup, installs and updates |
-| `tsukimi-linux-x64` | Linux x64: the program, installs itself |
-| `tsukimi-macos-arm64` | macOS on Apple silicon |
-| `SHA256SUMS.txt` | SHA-256 of all three and of the source archives (`tsukimi-X.Y.Z.zip`, `.tar.gz`) |
+| `tsukimi-X.Y.Z-windows-x64-setup.exe` | Windows x64: Inno Setup, installs and updates |
+| `tsukimi-X.Y.Z-linux-x64` | Linux x64: the program, installs itself |
+| `tsukimi-X.Y.Z-SHA256SUMS.txt` | SHA-256 of both and of the source archives (`tsukimi-X.Y.Z.zip`, `.tar.gz`) |

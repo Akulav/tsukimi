@@ -1,16 +1,17 @@
-//! Updates from the GitHub releases (Akulav/local-anime): checked 20 s after start and every
+//! Updates from the GitHub releases (Akulav/tsukimi): checked 20 s after start and every
 //! 6 hours (Settings → Updates can turn that off), and whenever the user presses Check for updates.
 //!
 //! A release has ONE file per system, and the same file installs and updates
-//! (.github/workflows/release.yml). It is always checked against the release's SHA256SUMS.txt
+//! (.github/workflows/release.yml). It is always checked against the release's checksums
 //! first: nothing changes when the download or its checksum fails.
 //!
-//! - Windows: `Tsukimi-setup.exe` (Inno Setup, app/installer/tsukimi.iss). It is started on this
+//! - Windows: `tsukimi-X.Y.Z-windows-x64-setup.exe` (Inno Setup, app/installer/tsukimi.iss). It is started on this
 //!   install's folder (/SILENT: a progress window, no questions) and Tsukimi exits; the setup removes
 //!   the old version (library, settings and downloads stay), installs the new one and starts it.
-//! - Linux: `tsukimi-linux-x64`, macOS: `tsukimi-macos-arm64`: the program itself. It is downloaded,
-//!   swapped in (this one becomes `.old`, removed at the next start) and started again; on macOS
-//!   inside Tsukimi.app, which is re-signed (ad hoc) and reopened.
+//! - Linux: `tsukimi-X.Y.Z-linux-x64`: the program itself. It is downloaded, swapped in (this one becomes
+//!   `.old`, removed at the next start) and started again.
+//!
+//! macOS builds stopped with 4.6.0; the code for them is still here but nothing is published for it.
 //!
 //! A copy built on this computer (…/target/…) is never replaced.
 
@@ -29,7 +30,7 @@ use crate::http::Http;
 use crate::store::now_secs;
 
 /// GitHub repository the releases come from.
-pub const REPO: &str = "Akulav/local-anime";
+pub const REPO: &str = "Akulav/tsukimi";
 /// Background check interval (the first check runs shortly after start-up).
 pub const CHECK_EVERY: Duration = Duration::from_secs(6 * 3600);
 
@@ -37,15 +38,23 @@ fn user_agent() -> String {
     format!("Tsukimi/{} (+https://github.com/{REPO})", crate::VERSION)
 }
 
-/// The release file for this computer (Windows: the setup, which installs and updates alike).
-pub fn asset_name() -> &'static str {
-    if cfg!(windows) {
-        "Tsukimi-setup.exe"
+/// Release file names are `<repo>-<version>-<system>`, the same in every Akulav repository. Installed copies look for
+/// them: never change them.
+pub fn asset_name(version: &str) -> String {
+    let system = if cfg!(windows) {
+        "windows-x64-setup.exe"
     } else if cfg!(target_os = "macos") {
-        "tsukimi-macos-arm64"
+        // no longer published: a macOS copy finds no file and is offered nothing
+        "macos-arm64"
     } else {
-        "tsukimi-linux-x64"
-    }
+        "linux-x64"
+    };
+    format!("tsukimi-{version}-{system}")
+}
+
+/// The checksum list of a release.
+fn sums_name(version: &str) -> String {
+    format!("tsukimi-{version}-SHA256SUMS.txt")
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -175,7 +184,7 @@ impl Updater {
             bail!("this copy of Tsukimi was built on this computer: update it from the source instead");
         }
         tokio::fs::create_dir_all(&self.work).await?;
-        let file = self.work.join(format!("{}-{}", rel.version, asset_name()));
+        let file = self.work.join(asset_name(&rel.version));
         self.download(&rel.file, &file).await?;
 
         // integrity: the checksum list published with the release must match the download
@@ -190,8 +199,9 @@ impl Updater {
             .error_for_status()?
             .text()
             .await?;
-        let expected = expected_hash(&sums, asset_name())
-            .ok_or_else(|| anyhow!("{} is not listed in SHA256SUMS.txt", asset_name()))?;
+        let name = asset_name(&rel.version);
+        let expected =
+            expected_hash(&sums, &name).ok_or_else(|| anyhow!("{name} is not in the release's checksums"))?;
         let f2 = file.clone();
         let actual = tokio::task::spawn_blocking(move || sha256_file(&f2)).await??;
         if actual != expected {
@@ -274,6 +284,7 @@ pub fn newer(latest: &str, current: &str) -> bool {
 /// The release as GitHub's API describes it ("latest release" JSON), with this computer's file.
 fn parse_release(v: &Value) -> Result<AppRelease> {
     let tag = v["tag_name"].as_str().ok_or_else(|| anyhow!("GitHub's answer has no version"))?;
+    let version = tag.trim_start_matches('v').to_string();
     let asset = |name: &str| -> String {
         v["assets"]
             .as_array()
@@ -286,11 +297,11 @@ fn parse_release(v: &Value) -> Result<AppRelease> {
     };
     let notes: String = v["body"].as_str().unwrap_or_default().chars().take(4000).collect();
     Ok(AppRelease {
-        version: tag.trim_start_matches('v').to_string(),
         url: v["html_url"].as_str().unwrap_or_default().to_string(),
         notes,
-        file: asset(asset_name()),
-        sums: asset("SHA256SUMS.txt"),
+        file: asset(&asset_name(&version)),
+        sums: asset(&sums_name(&version)),
+        version,
     })
 }
 
@@ -424,8 +435,8 @@ mod tests {
     #[test]
     fn release_json_gives_this_computers_file() {
         let v = serde_json::json!({"tag_name": "v4.1.0", "html_url": "https://github.com/x/y/releases/tag/v4.1.0", "body": "notes", "assets": [
-            {"name": "SHA256SUMS.txt", "browser_download_url": "https://dl/sums"},
-            {"name": asset_name(), "browser_download_url": "https://dl/prog"},
+            {"name": sums_name("4.1.0"), "browser_download_url": "https://dl/sums"},
+            {"name": asset_name("4.1.0"), "browser_download_url": "https://dl/prog"},
             {"name": "other", "browser_download_url": "https://dl/other"}]});
         let r = parse_release(&v).unwrap();
         assert_eq!(
@@ -458,7 +469,9 @@ mod tests {
     #[test]
     fn windows_updates_with_the_setup_on_this_folder() {
         if cfg!(windows) {
-            assert_eq!(asset_name(), "Tsukimi-setup.exe");
+            // written out in full: this is what release.yml publishes
+            assert_eq!(asset_name("4.6.0"), "tsukimi-4.6.0-windows-x64-setup.exe");
+            assert_eq!(sums_name("4.6.0"), "tsukimi-4.6.0-SHA256SUMS.txt");
         }
         let args = setup_args(Path::new("C:/Users/u/AppData/Local/Programs/Tsukimi"), Path::new("C:/t/setup.log"));
         assert!(args.contains(&"/SILENT".to_string()) && args.contains(&"/LAUNCH=1".to_string()));

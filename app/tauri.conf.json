@@ -33,7 +33,7 @@
     "copyright": "Made by Akulav, inspired by dango by serifpersia. Akulav Source-Available License.",
     "shortDescription": "Tsukimi - fast desktop anime player",
     "longDescription": "Tsukimi finds working anime sources automatically, streams through a local disk cache and keeps downloaded episodes for good. Made by Akulav, inspired by dango by serifpersia. Anime sources available on the dango provider registry.",
-    "homepage": "https://github.com/Akulav/local-anime",
+    "homepage": "https://github.com/Akulav/tsukimi",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
   }
 }

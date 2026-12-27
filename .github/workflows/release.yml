@@ -22,7 +22,7 @@ env:
   NAME: Tsukimi
   WINDOWS: Tsukimi-setup.exe
   LINUX: tsukimi-linux-x64
-  OLD_NAMES: "true"
+  OLD_NAMES: "false"
 
 jobs:
   checks:

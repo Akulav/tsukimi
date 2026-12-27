@@ -250,6 +250,6 @@ Requirements: a recent stable Rust toolchain and Node.js (for the Tauri CLI). Wi
 
 **Made with ❤️ by [Akulav](https://github.com/Akulav)**
 
-<sub>© 2026 Akulav. Source-available under the <a href="LICENSE">Akulav Source-Available License</a>, keeping serifpersia's original MIT notice for dango. Not affiliated with AniList or any provider.</sub>
+<sub>© 2026 Akulav. Source-available under the <a href="LICENSE">Akulav Source-Available License</a>, with serifpersia's original MIT notice for dango in <a href="NOTICE">NOTICE</a>. Not affiliated with AniList or any provider.</sub>
 
 </div>

@@ -11,8 +11,8 @@ inside an embedded QuickJS engine.
 
 Credits must stay intact: "Made by Akulav, inspired by dango by serifpersia" and "Anime sources available on the dango
 provider registry" appear in the README, the About page (`aboutView` in `app.js`) and the settings footer; "Made by
-Akulav" also in the sidebar (`#rail .by`), the setup and the macOS Info.plist. `LICENSE` keeps serifpersia's original
-MIT notice. The rename to Tsukimi does not touch the registry contract: `minDango` in registry entries, `process.platform
+Akulav" also in the sidebar (`#rail .by`), the setup and the macOS Info.plist. `LICENSE` is the same text in
+every Akulav repository; `NOTICE` keeps serifpersia's original MIT notice (the setup installs it): never remove it. The rename to Tsukimi does not touch the registry contract: `minDango` in registry entries, `process.platform
 = 'dango'` and the internal `__dango` object in `prelude.js` stay as they are.
 
 ## Layout
@@ -83,8 +83,8 @@ On Windows git may not be on PATH: GitHub Desktop's copy is under `%LOCALAPPDATA
   that version's CHANGELOG section (`.github/scripts/version.sh`; `scripts/release-notes.ps1` checks it locally). The
   workflow never pushes commits.
 - One file per system, the same file installs and updates: `tsukimi-X.Y.Z-windows-x64-setup.exe`,
-  `tsukimi-X.Y.Z-linux-x64` and `tsukimi-X.Y.Z-SHA256SUMS.txt` (and the pre-4.6.0 names while `OLD_NAMES` in
-  release.yml is on). Linux installs itself on first start
+  `tsukimi-X.Y.Z-linux-x64` and `tsukimi-X.Y.Z-SHA256SUMS.txt` (`OLD_NAMES` in release.yml
+  stays off). Linux installs itself on first start
   (`install.rs`: into a folder the user picks, default ~/.local/share/tsukimi;
   remembered in `<config>/tsukimi/install-dir`). Renaming any of them
   breaks updates of installed copies (`updater::asset_name`).

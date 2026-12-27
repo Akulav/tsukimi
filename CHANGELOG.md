@@ -7,6 +7,13 @@ publishes the release ([docs/RELEASING.md](docs/RELEASING.md)).
 
 ## [Unreleased]
 
+## [4.6.1] - 2026-12-27
+
+### Changed
+
+- Releases have one file per system. The second copies under the names from before 4.6.0 are gone: Tsukimi older than 4.6.0 can't update itself any more, download the current file once.
+- `LICENSE` is now word for word the one of every Akulav app. serifpersia's original MIT notice for dango moved to `NOTICE`, which the setup installs too.
+
 ## [4.6.0] - 2026-12-22
 
 ### Changed
